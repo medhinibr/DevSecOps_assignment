@@ -1,0 +1,179 @@
+name: ci-and-release
+
+on:
+    push:
+        branches: ["main"]
+    pull_request:
+    workflow_dispatch:
+                
+permissions:
+    contents: read
+
+concurrency:
+    group: ${{github.workflow}}-${{github.ref}}
+    cancel-in-progress: true
+
+env:
+    PYTHON_VERSION: "3.13"
+    IMAGE_NAME: assignement_demo
+
+jobs:
+    lint-test:
+        name: Lint and unit tests
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              with:
+                persist-credentials: false
+            - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+              with:
+                python-version: ${{ env.PYTHON_VERSION}}
+                cache: pip
+                cache-dependency-path: requirements-dev.txt
+            - name: Install dependencies
+              run: pip install -r requirements-dev.txt
+            - name: Lint (includes security-oriented rules)
+              run: ruff check .
+            - name: Format check
+              run: ruff format --check .
+            - name: Unit tests
+              run: python -m pytest -q
+
+    secret-scan:
+        name: Secret scanning(full git history)
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+        - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+          with:
+            fetch-depth: 0
+            persist-credentials: false
+        - name: TruffleHog ( fails on verified or unverified findings)
+          run: |
+            docker run --rm -v "$PWD:/repo:ro" \
+            ghcr.io/trufflesecurity/trufflehog:3.100.1 \
+            git file:///repo --results=verified,unknown --fail --no-update
+
+    dependency-scan:
+        name: Dependency scan (pip-audit)
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps: 
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              with:
+                persist-credentials:  false
+            - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+              with:
+                python-version: ${{env.PYTHON_VERSION}}
+            - name: Audit runtime dependencies
+              run: |
+                 pip install pip-audit==2.10.1
+                 pip-audit -r requirements.txt
+
+    build-scan: 
+        name: Build, scan and smoke-test image
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps: 
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              with:
+                persist-credentials: false
+            - name: Build image
+              run: docker build -t "${IMAGE_NAME}:${GITHUB_SHA}" .
+            - name: SCan image with Trivy (fail on HIGH or CRTICIAL with a fix available)
+              uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+              with:
+                image-ref: ${{ env.IMAGE_NAME }}:${{github.sha}}
+                vuln-type: os,library
+                severity: HIGH,CRITICAL
+                ignore-unfixed: true
+                exit-code: "1"
+                format: table
+            - name: Check container does not run as root
+              run: |
+                uid="$(docker run --rm --entrypoint id "${IMAGE_NAME}:${GITHUB_SHA}" -u)"
+                echo "container uid: ${uid}"
+                test "${uid}" != "0"
+            - name: Smoke test (health up, /config not exposed)
+              run: |
+                docker run -d --name smoke -p 5000:5000 "${IMAGE_NAME}:${GITHUB_SHA}"
+                for i in $(seq 1 20); do
+                  curl -fsS http://127.0.0.1:5000/health && break
+                  sleep 1
+                done
+                curl -fsS http://127.0.0.1:5000/health
+                test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5000/config)" = "404"
+            - name: Show container logs on failure
+              if: failure()
+              run: docker logs smoke || true
+
+    iac-scan:
+        name: Terraform misconfiguration scan
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              with:
+                persist-credentials: false
+            - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+              with: 
+                scan-type: config
+                scan-ref: terraform
+                severity: HIGH,CRITICAL
+                exit-code: "1"
+                format: table
+
+    terraform-validate:
+        name: Terraform fmt and validate
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              with:
+                persist-credentials: false
+            - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
+              with:
+                terraform_version: "~1.13"
+            - name: fmt
+              working-directory: terraform
+              run: terraform fmt -check -diff -recursive
+            - name: init
+              working-directory: terraform
+              run: terraform init -backend=false -input=false
+            - name: validate
+              working-directory: terraform
+              run: terraform validate
+
+    release:
+        name: Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        needs:
+            - lint-test
+            - secret-scan
+            - dependency-scan
+            - build-scan
+            - iac-scan
+            - terraform-validate
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        environment: production
+        permissions:
+            contents: read
+            packages: write
+
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              with:
+                persist-credentials: false
+            - name: Build and push image tagged with the commit SHA
+              env:
+                REGISTRY_TOKEN: ${{secrets.GITHUB_TOKEN}}
+                REGISTRY_USER: ${{github.actor}}
+              run: |
+                repo="$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+                image="ghcr.io/${repo}/${IMAGE_NAME}:${GITHUB_SHA}"
+                echo "${REGISTRY_TOKEN}" | docker login ghcr.io -u "${REGISTRY_USER}" --password-stdin
+                docker build -t "${image}" .
+                docker push "${image}"
+                echo "Published ${image}" >> "$GITHUB_STEP_SUMMARY"
