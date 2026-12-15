@@ -23,10 +23,7 @@ RUN apt-get update \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-RUN python -m pip install --no-cache-dir --upgrade \
-    "setuptools==84.1.0" \
-    "urllib3==2.8.0" \
-    "msgpack==1.2.3"
+RUN python -m pip install --no-cache-dir -r requirements.txt
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -39,16 +36,9 @@ RUN groupadd --system --gid 10001 app \
 WORKDIR /app
 
 COPY --from=builder /opt/venv /opt/venv
-RUN python -m pip install --no-cache-dir --upgrade --force-reinstall \
-    "setuptools==84.1.0" \
-    "urllib3==2.8.0" \
-    "msgpack==1.2.3" \
-    && /opt/venv/bin/python -m pip install --no-cache-dir --upgrade --force-reinstall \
-    "setuptools==84.1.0" \
-    "urllib3==2.8.0" \
-    "msgpack==1.2.3" \
-    && /usr/local/bin/python -c "import setuptools, urllib3, msgpack; print(setuptools.__version__, urllib3.__version__, msgpack.__version__)" \
-    && /opt/venv/bin/python -c "import setuptools, urllib3, msgpack; print(setuptools.__version__, urllib3.__version__, msgpack.__version__)"
+RUN /opt/venv/bin/python -m pip uninstall -y pip setuptools || true \
+    && /usr/local/bin/python -m pip uninstall -y pip setuptools || true \
+    && rm -rf /usr/local/lib/python3.13/ensurepip
 
 COPY --chown=app:app app.py ./
 

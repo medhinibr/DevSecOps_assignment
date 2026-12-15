@@ -81,6 +81,10 @@ jobs:
                 persist-credentials: false
             - name: Build image
               run: docker build -t "${IMAGE_NAME}:${GITHUB_SHA}" .
+            - name: Inspect image for SBOMs
+              run: |
+                docker run --rm --entrypoint sh "${IMAGE_NAME}:${GITHUB_SHA}" -c \
+                  'find / -iname "*sbom*" -o -iname "*.spdx*" -o -iname "*.cdx*" -o -iname "*.whl" 2>/dev/null || true'
             - name: SCan image with Trivy (fail on HIGH or CRTICIAL with a fix available)
               uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
               with:
