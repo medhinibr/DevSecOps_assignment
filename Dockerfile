@@ -12,7 +12,7 @@ ENV PATH="/opt/venv/bin:${PATH}"
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt \
     && pip install --no-cache-dir --upgrade \
-    "setuptools==78.1.1" \
+    "setuptools==84.1.0" \
     "urllib3==2.8.0" \
     "msgpack==1.2.3"
 
