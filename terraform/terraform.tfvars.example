@@ -1,0 +1,4 @@
+project_id="my-sandbox-project_id"
+region="us-central1"
+allowed_source_ranges=[]
+enable_iap_ssh=false
