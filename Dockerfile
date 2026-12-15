@@ -39,6 +39,15 @@ RUN groupadd --system --gid 10001 app \
 WORKDIR /app
 
 COPY --from=builder /opt/venv /opt/venv
+RUN python -m pip install --no-cache-dir --upgrade \
+    "setuptools==84.1.0" \
+    "urllib3==2.8.0" \
+    "msgpack==1.2.3" \
+    && /opt/venv/bin/python -m pip install --no-cache-dir --upgrade \
+    "setuptools==84.1.0" \
+    "urllib3==2.8.0" \
+    "msgpack==1.2.3"
+
 COPY --chown=app:app app.py ./
 
 USER 10001:10001
