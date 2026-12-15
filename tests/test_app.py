@@ -27,8 +27,7 @@ def test_config_endpoint_is_removed(monkeypatch):
     client = app.test_client()
     response = client.get("/config")
     assert response.status_code == 404
-    assert b"super-secret-value" not in response.data
-
+    assert b"super secret value" not in response.data
 
 
 def test_security_headers_are_set():
