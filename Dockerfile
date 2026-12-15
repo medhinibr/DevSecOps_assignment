@@ -39,14 +39,16 @@ RUN groupadd --system --gid 10001 app \
 WORKDIR /app
 
 COPY --from=builder /opt/venv /opt/venv
-RUN python -m pip install --no-cache-dir --upgrade \
+RUN python -m pip install --no-cache-dir --upgrade --force-reinstall \
     "setuptools==84.1.0" \
     "urllib3==2.8.0" \
     "msgpack==1.2.3" \
-    && /opt/venv/bin/python -m pip install --no-cache-dir --upgrade \
+    && /opt/venv/bin/python -m pip install --no-cache-dir --upgrade --force-reinstall \
     "setuptools==84.1.0" \
     "urllib3==2.8.0" \
-    "msgpack==1.2.3"
+    "msgpack==1.2.3" \
+    && /usr/local/bin/python -c "import setuptools, urllib3, msgpack; print(setuptools.__version__, urllib3.__version__, msgpack.__version__)" \
+    && /opt/venv/bin/python -c "import setuptools, urllib3, msgpack; print(setuptools.__version__, urllib3.__version__, msgpack.__version__)"
 
 COPY --chown=app:app app.py ./
 
