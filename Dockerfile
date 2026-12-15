@@ -10,11 +10,7 @@ RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:${PATH}"
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
-    && pip install --no-cache-dir --upgrade \
-    "setuptools==84.1.0" \
-    "urllib3==2.8.0" \
-    "msgpack==1.2.3"
+RUN pip install --no-cache-dir -r requirements.txt 
 
 FROM python:3.13-slim AS runtime
 
@@ -23,7 +19,6 @@ RUN apt-get update \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-RUN python -m pip install --no-cache-dir -r requirements.txt
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
