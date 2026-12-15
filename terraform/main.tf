@@ -89,7 +89,7 @@ resource "google_compute_firewall" "app_ingress" {
 resource "google_compute_firewall" "iap_ssh" {
   count = var.enable_iap_ssh ? 1 : 0
 
-  name          = "${var.name_prefix}-allow-iap_ssh"
+  name          = "${var.name_prefix}-allow-iap-ssh"
   network       = google_compute_network.app.name
   direction     = "INGRESS"
   priority      = 1000

@@ -15,7 +15,7 @@ variable "region" {
 }
 
 variable "name_prefix" {
-  description = "name_prefix for resource names also used as network tag pf the app"
+  description = "Prefix for resource names also used as app network tag"
   type        = string
   default     = "assignment-demo"
 
@@ -28,7 +28,7 @@ variable "name_prefix" {
 variable "service_account_id" {
   description = "Account ID of application service account"
   type        = string
-  default     = "assignment_app"
+  default     = "assignment-app"
 }
 
 variable "app_service_account_roles" {
@@ -60,7 +60,7 @@ variable "subnet_cidr" {
 }
 
 variable "app_port" {
-  description = "TCP post the application"
+  description = "TCP port used by the application"
   type        = number
   default     = 5000
 

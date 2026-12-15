@@ -1,24 +1,35 @@
 FROM python:3.13-slim AS builder
 
 ENV PIP_NO_CACHE_DIR=1 \
-PIP_DISABLE_PIP_VERSION_CHECK=1
+    PIP_DISABLE_PIP_VERSION_CHECK=1
 
 
 WORKDIR /build
 RUN python -m venv /opt/venv
+
 ENV PATH="/opt/venv/bin:${PATH}"
 
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip install --no-cache-dir --upgrade \
+    "setuptools==78.1.1" \
+    "urllib3==2.8.0" \
+    "msgpack==1.2.3"
 
 FROM python:3.13-slim AS runtime
+
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
-PYTHONUNBUFFERED=1 \
-PATH="/opt/venv/bin:${PATH}"
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:${PATH}"
 
 RUN groupadd --system --gid 10001 app \
-&& useradd --system --uid 10001 --gid app --no-create-home \
---shell /usr/sbin/nologin app
+    && useradd --system --uid 10001 --gid app --no-create-home \
+    --shell /usr/sbin/nologin app
 
 WORKDIR /app
 

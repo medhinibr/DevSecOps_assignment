@@ -17,7 +17,7 @@ def add_security_headers(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Cache-control"] = "no-store"
     response.headers["Content-Security-Policy"] = (
-        "default-src 'none'; frame-ancestoes 'none'"
+        "default-src 'none'; frame-ancestors 'none'"
     )
     return response
 

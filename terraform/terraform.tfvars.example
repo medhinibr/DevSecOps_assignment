@@ -1,4 +1,4 @@
-project_id="my-sandbox-project_id"
+project_id="my-sandbox-project-123"
 region="us-central1"
 allowed_source_ranges=[]
 enable_iap_ssh=false
