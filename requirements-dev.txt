@@ -3,5 +3,5 @@ pytest==9.2.0
 ruff==0.17.7
 pip-audit==2.10.1
 setuptools==84.1.0
-urllib3==2.8.0
+urllib3==2.8.1
 msgpack==1.2.3
